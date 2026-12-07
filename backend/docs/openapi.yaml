@@ -1,0 +1,488 @@
+openapi: 3.0.3
+info:
+  title: API del Sistema Ciudadano de Reporte de Microbasureros Urbanos
+  version: 1.2.0
+  description: |
+    Servicios web REST del proyecto formativo. Todas las respuestas usan el mismo formato:
+
+    - Éxito: `{ "exito": true, "mensaje": "...", "datos": ... }`
+    - Error: `{ "exito": false, "mensaje": "...", "campo"?: "...", "errores"?: { "campo": "mensaje" } }`
+
+    Para usar una ruta protegida, inicie sesión en `POST /auth/login`, copie el `token`
+    y envíelo en el encabezado `Authorization: Bearer <token>` (botón **Authorize**).
+
+    Cuentas de prueba: `laura.martinez@example.com` / `Ciudadano123`,
+    `jorge.salazar@aseo.example.com` / `Operario123`,
+    `admin@microbasureros.example.com` / `Admin12345`.
+servers:
+  - url: http://localhost:3000/api/v1
+    description: Servidor local
+tags:
+  - name: Autenticación
+    description: Registro e inicio de sesión (RF-01)
+  - name: Reportes
+    description: Reportes de microbasureros y cambio de estado (RF-02, RF-03)
+  - name: Acciones de limpieza
+    description: Trabajo del operario sobre un reporte (RF-03)
+  - name: Catálogos
+    description: Zonas, categorías, municipios y estados (RF-04)
+  - name: Estadísticas
+    description: Indicadores para la administración (RF-05)
+  - name: Sistema
+security:
+  - bearerAuth: []
+
+paths:
+  /salud:
+    get:
+      tags: [Sistema]
+      summary: Comprobar que la API está en funcionamiento
+      security: []
+      responses:
+        '200':
+          description: API disponible
+          content:
+            application/json:
+              example: { exito: true, mensaje: API de microbasureros en funcionamiento }
+
+  /auth/registro:
+    post:
+      tags: [Autenticación]
+      summary: Registrar un ciudadano
+      description: Crea la cuenta con la contraseña cifrada (bcrypt) y devuelve la sesión iniciada.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Registro' }
+            example:
+              nombre: Ana
+              apellido: Ríos
+              correo: ana.rios@example.com
+              telefono: '3104567890'
+              contrasena: Segura2026
+      responses:
+        '201':
+          description: Registro exitoso
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RespuestaSesion' }
+        '409':
+          description: El correo ya tiene cuenta
+          content:
+            application/json:
+              example:
+                exito: false
+                mensaje: Ya existe una cuenta con este correo. Inicia sesión.
+                campo: correo
+        '422': { $ref: '#/components/responses/Validacion' }
+
+  /auth/login:
+    post:
+      tags: [Autenticación]
+      summary: Iniciar sesión
+      description: |
+        Recibe el correo (usuario) y la contraseña. Si coinciden responde
+        **"Autenticación satisfactoria."** con un token JWT válido por 8 horas;
+        si no, responde **401 "Error en la autenticación"**. Máximo 10 intentos por minuto.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Credenciales' }
+            example: { correo: laura.martinez@example.com, contrasena: Ciudadano123 }
+      responses:
+        '200':
+          description: Autenticación satisfactoria
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RespuestaSesion' }
+        '401':
+          description: Error en la autenticación
+          content:
+            application/json:
+              example:
+                exito: false
+                mensaje: 'Error en la autenticación: el correo o la contraseña no coinciden.'
+        '403':
+          description: Cuenta desactivada
+        '422': { $ref: '#/components/responses/Validacion' }
+        '429':
+          description: Demasiados intentos
+
+  /auth/perfil:
+    get:
+      tags: [Autenticación]
+      summary: Consultar la sesión del token
+      responses:
+        '200':
+          description: Sesión activa
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+
+  /reportes:
+    get:
+      tags: [Reportes]
+      summary: Listar reportes
+      description: El ciudadano recibe solo sus reportes; operario y administrador reciben todos.
+      parameters:
+        - { in: query, name: estadoId, schema: { type: integer, enum: [1, 2, 3, 4] } }
+        - { in: query, name: zonaId, schema: { type: integer } }
+        - { in: query, name: categoriaId, schema: { type: integer } }
+        - {
+            in: query,
+            name: buscar,
+            schema: { type: string },
+            description: Texto de la descripción,
+          }
+      responses:
+        '200':
+          description: Lista de reportes, los más recientes primero
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  exito: { type: boolean }
+                  mensaje: { type: string }
+                  datos: { type: array, items: { $ref: '#/components/schemas/Reporte' } }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '422': { $ref: '#/components/responses/Validacion' }
+    post:
+      tags: [Reportes]
+      summary: Crear un reporte (ciudadano)
+      description: |
+        La foto se envía como data URL en base64 (JPG o PNG, máximo 5 MB). Se guarda en
+        `/uploads` y el reporte queda Pendiente con su primer registro en el historial.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NuevoReporte' }
+      responses:
+        '201':
+          description: Reporte creado. El encabezado Location apunta al nuevo recurso.
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '413': { description: La foto pesa más de 5 MB }
+        '422': { $ref: '#/components/responses/Validacion' }
+
+  /reportes/{id}:
+    get:
+      tags: [Reportes]
+      summary: Consultar un reporte con su historial
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: Reporte con el arreglo historial }
+        '404': { $ref: '#/components/responses/NoExiste' }
+
+  /reportes/{id}/estado:
+    patch:
+      tags: [Reportes]
+      summary: Cambiar el estado (operario o administrador)
+      description: |
+        Transiciones permitidas. Operario: Pendiente → En proceso → Resuelto.
+        Administrador: además rechaza (desde Pendiente o En proceso) y reabre un Resuelto.
+        Para pasar a Resuelto debe existir una acción de limpieza total o parcial.
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [estadoId]
+              properties: { estadoId: { type: integer, enum: [1, 2, 3, 4] } }
+            example: { estadoId: 2 }
+      responses:
+        '200': { description: Estado cambiado y registrado en el historial }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoExiste' }
+        '409':
+          description: Transición no permitida o falta la acción de limpieza
+          content:
+            application/json:
+              example:
+                exito: false
+                mensaje: Falta una acción de limpieza. El operario debe registrarla antes de marcarlo como Resuelto.
+                campo: estadoId
+
+  /historial:
+    get:
+      tags: [Reportes]
+      summary: Historial de cambios de estado
+      description: El ciudadano recibe solo el historial de sus reportes.
+      responses:
+        '200': { description: Cambios de estado en orden cronológico }
+
+  /acciones:
+    get:
+      tags: [Acciones de limpieza]
+      summary: Listar acciones de limpieza
+      parameters:
+        - { in: query, name: reporteId, schema: { type: integer } }
+      responses:
+        '200': { description: Acciones en orden cronológico }
+    post:
+      tags: [Acciones de limpieza]
+      summary: Registrar una acción de limpieza (operario)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NuevaAccion' }
+            example:
+              reporteId: 13
+              resultado: Limpieza_total
+              descripcion: Se recogió todo y se barrió el andén.
+      responses:
+        '201': { description: Acción guardada }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoExiste' }
+        '409': { description: Reporte cerrado o atendido por otro operario }
+        '422': { $ref: '#/components/responses/Validacion' }
+
+  /zonas:
+    get:
+      tags: [Catálogos]
+      summary: Listar zonas
+      description: El ciudadano recibe solo las zonas activas.
+      responses:
+        '200': { description: Lista de zonas }
+    post:
+      tags: [Catálogos]
+      summary: Crear una zona (administrador)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Zona' }
+            example: { nombre: Zona Verde, barrio: Las Palmas, municipioId: 1 }
+      responses:
+        '201': { description: Zona creada }
+        '409': { description: Ya existe esa zona en el mismo barrio y municipio }
+        '422': { $ref: '#/components/responses/Validacion' }
+  /zonas/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Catálogos]
+      summary: Consultar una zona
+      responses:
+        { '200': { description: Zona }, '404': { $ref: '#/components/responses/NoExiste' } }
+    put:
+      tags: [Catálogos]
+      summary: Editar una zona (administrador)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/Zona' } } }
+      responses: { '200': { description: Zona actualizada }, '409': { description: Duplicada } }
+    delete:
+      tags: [Catálogos]
+      summary: Eliminar una zona sin reportes (administrador)
+      responses:
+        '200': { description: Zona eliminada }
+        '409':
+          description: Tiene reportes; se sugiere desactivarla
+          content:
+            application/json:
+              example:
+                exito: false
+                mensaje: 'No se puede eliminar: tiene 3 reportes. Puedes desactivarla para que no aparezca en reportes nuevos.'
+  /zonas/{id}/activo:
+    patch:
+      tags: [Catálogos]
+      summary: Activar o desactivar una zona (administrador)
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { activo: { type: boolean } } }
+            example: { activo: false }
+      responses: { '200': { description: Estado actualizado } }
+
+  /categorias:
+    get:
+      tags: [Catálogos]
+      summary: Listar categorías (tipos de residuo)
+      responses: { '200': { description: Lista de categorías } }
+    post:
+      tags: [Catálogos]
+      summary: Crear una categoría (administrador)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Categoria' }
+            example: { nombre: Aceites usados, descripcion: Aceite de cocina y de motor }
+      responses: { '201': { description: Creada }, '409': { description: Nombre repetido } }
+  /categorias/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Catálogos]
+      summary: Consultar una categoría
+      responses: { '200': { description: Categoría } }
+    put:
+      tags: [Catálogos]
+      summary: Editar una categoría (administrador)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/Categoria' } } }
+      responses: { '200': { description: Actualizada } }
+    delete:
+      tags: [Catálogos]
+      summary: Eliminar una categoría sin reportes (administrador)
+      responses: { '200': { description: Eliminada }, '409': { description: Tiene reportes } }
+  /categorias/{id}/activo:
+    patch:
+      tags: [Catálogos]
+      summary: Activar o desactivar una categoría (administrador)
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content: { application/json: { example: { activo: false } } }
+      responses: { '200': { description: Estado actualizado } }
+
+  /municipios:
+    get:
+      tags: [Catálogos]
+      summary: Listar municipios
+      responses: { '200': { description: Municipios con su departamento } }
+  /estados:
+    get:
+      tags: [Catálogos]
+      summary: Listar los estados de un reporte
+      responses: { '200': { description: Pendiente, En proceso, Resuelto y Rechazado } }
+
+  /estadisticas:
+    get:
+      tags: [Estadísticas]
+      summary: Indicadores por estado, zona y categoría (administrador)
+      responses:
+        '200':
+          description: Totales y distribución
+          content:
+            application/json:
+              example:
+                exito: true
+                mensaje: Estadísticas actualizadas.
+                datos:
+                  total: 12
+                  pendientes: 4
+                  enProceso: 3
+                  resueltos: 4
+                  rechazados: 1
+                  porcentajeResueltos: 33
+                  porEstado: [{ id: 1, nombre: Pendiente, total: 4 }]
+                  porZona: [{ id: 1, nombre: Zona Centro, barrio: Centro, total: 4, resueltos: 2 }]
+                  porCategoria: [{ id: 1, nombre: Escombros, total: 3 }]
+        '403': { $ref: '#/components/responses/SinPermiso' }
+
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Id: { in: path, name: id, required: true, schema: { type: integer, minimum: 1 } }
+  responses:
+    NoAutenticado:
+      description: Falta el token o expiró
+      content:
+        application/json:
+          example: { exito: false, mensaje: Inicia sesión para continuar. }
+    SinPermiso:
+      description: El rol no tiene permiso
+      content:
+        application/json:
+          example: { exito: false, mensaje: Tu rol no tiene permiso para esta acción. }
+    NoExiste:
+      description: El recurso no existe
+    Validacion:
+      description: Datos inválidos; trae un mensaje por campo
+      content:
+        application/json:
+          example:
+            exito: false
+            mensaje: Revisa los datos marcados.
+            campo: correo
+            errores: { correo: 'Revisa el correo. Ejemplo: nombre@dominio.com' }
+  schemas:
+    Credenciales:
+      type: object
+      required: [correo, contrasena]
+      properties:
+        correo: { type: string, format: email }
+        contrasena: { type: string, format: password }
+    Registro:
+      type: object
+      required: [nombre, apellido, correo, contrasena]
+      properties:
+        nombre: { type: string, minLength: 2, maxLength: 80, description: Solo letras }
+        apellido: { type: string, minLength: 2, maxLength: 80 }
+        correo: { type: string, format: email }
+        telefono: { type: string, pattern: '^[0-9]{7,15}$' }
+        contrasena: { type: string, minLength: 8, description: Letras y números }
+    Usuario:
+      type: object
+      properties:
+        id: { type: string, example: ciudadano-1 }
+        nombre: { type: string }
+        correo: { type: string }
+        rol: { type: string, enum: [ciudadano, operario, administrador] }
+        ciudadanoId: { type: integer }
+        operarioId: { type: integer }
+        administradorId: { type: integer }
+    RespuestaSesion:
+      type: object
+      properties:
+        exito: { type: boolean, example: true }
+        mensaje: { type: string, example: Autenticación satisfactoria. }
+        datos:
+          type: object
+          properties:
+            usuario: { $ref: '#/components/schemas/Usuario' }
+            token: { type: string }
+    Reporte:
+      type: object
+      properties:
+        id: { type: integer }
+        codigo: { type: string, example: REP-013 }
+        descripcion: { type: string }
+        fecha: { type: string, format: date }
+        latitud: { type: number }
+        longitud: { type: number }
+        ciudadanoId: { type: integer }
+        zonaId: { type: integer }
+        categoriaId: { type: integer }
+        estadoId: { type: integer }
+        foto: { type: string, nullable: true, example: /uploads/rep_1796616667000_ab12cd.jpg }
+        operarioId: { type: integer, nullable: true }
+    NuevoReporte:
+      type: object
+      required: [foto, latitud, longitud, zonaId, categoriaId, descripcion]
+      properties:
+        foto: { type: string, description: 'data:image/jpeg;base64,...' }
+        latitud: { type: number, minimum: -90, maximum: 90 }
+        longitud: { type: number, minimum: -180, maximum: 180 }
+        zonaId: { type: integer }
+        categoriaId: { type: integer }
+        descripcion: { type: string, minLength: 10, maxLength: 500 }
+    NuevaAccion:
+      type: object
+      required: [reporteId, resultado, descripcion]
+      properties:
+        reporteId: { type: integer }
+        resultado: { type: string, enum: [Limpieza_total, Limpieza_parcial, Sin_accion] }
+        descripcion: { type: string, minLength: 10, maxLength: 500 }
+    Zona:
+      type: object
+      required: [nombre, barrio, municipioId]
+      properties:
+        nombre: { type: string, minLength: 3, maxLength: 100 }
+        barrio: { type: string, minLength: 3, maxLength: 100 }
+        municipioId: { type: integer }
+    Categoria:
+      type: object
+      required: [nombre]
+      properties:
+        nombre: { type: string, minLength: 3, maxLength: 80 }
+        descripcion: { type: string, maxLength: 300 }

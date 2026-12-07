@@ -1,5 +1,16 @@
 # Historial de versiones
 
+## 1.2.0 - 2026-12-06
+
+- Servicio web de registro e inicio de sesión con contraseñas cifradas y JWT (MBU-09, MBU-10).
+- Servicios de reportes, cambio de estado e historial (MBU-12, MBU-13).
+- Servicios de acciones de limpieza para el operario (MBU-14, MBU-15).
+- Servicios de zonas, categorías y estadísticas (MBU-17, MBU-18).
+- Validación, respuestas uniformes y errores comunes de la API (MBU-10).
+- Migraciones con un solo comando y pruebas automáticas de la API (MBU-09).
+- Documentación OpenAPI con Swagger UI y colección de Postman (MBU-24).
+- Frontend conectado a la API con token JWT y fotos en base64 (MBU-11, MBU-19, MBU-21).
+
 ## 1.1.1 - 2026-11-25
 
 - Corrección: la fotografía se recortaba en la vista previa y no igualaba al mapa (MBU-22).
