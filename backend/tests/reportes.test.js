@@ -127,14 +127,11 @@ test('sin acción de limpieza el reporte no pasa a Resuelto', async () => {
 });
 
 test('una acción Sin_accion tampoco permite resolver', async () => {
-  const accion = await api()
-    .post('/api/v1/acciones')
-    .set('Authorization', operario)
-    .send({
-      reporteId: 13,
-      resultado: 'Sin_accion',
-      descripcion: 'No se pudo entrar por la lluvia.',
-    });
+  const accion = await api().post('/api/v1/acciones').set('Authorization', operario).send({
+    reporteId: 13,
+    resultado: 'Sin_accion',
+    descripcion: 'No se pudo entrar por la lluvia.',
+  });
   assert.equal(accion.status, 201);
   const resuelto = await api()
     .patch('/api/v1/reportes/13/estado')
@@ -144,14 +141,11 @@ test('una acción Sin_accion tampoco permite resolver', async () => {
 });
 
 test('con limpieza total el operario resuelve y queda en el historial', async () => {
-  const accion = await api()
-    .post('/api/v1/acciones')
-    .set('Authorization', operario)
-    .send({
-      reporteId: 13,
-      resultado: 'Limpieza_total',
-      descripcion: 'Se recogió todo y se barrió.',
-    });
+  const accion = await api().post('/api/v1/acciones').set('Authorization', operario).send({
+    reporteId: 13,
+    resultado: 'Limpieza_total',
+    descripcion: 'Se recogió todo y se barrió.',
+  });
   assert.equal(accion.status, 201);
   assert.equal(accion.body.datos.autor, 'Jorge Salazar');
 
@@ -193,23 +187,17 @@ test('las transiciones dependen del rol', async () => {
 });
 
 test('una acción sobre un reporte cerrado o inexistente se rechaza', async () => {
-  const inexistente = await api()
-    .post('/api/v1/acciones')
-    .set('Authorization', operario)
-    .send({
-      reporteId: 999,
-      resultado: 'Limpieza_total',
-      descripcion: 'Prueba de reporte inexistente.',
-    });
+  const inexistente = await api().post('/api/v1/acciones').set('Authorization', operario).send({
+    reporteId: 999,
+    resultado: 'Limpieza_total',
+    descripcion: 'Prueba de reporte inexistente.',
+  });
   assert.equal(inexistente.status, 404);
-  const cerrado = await api()
-    .post('/api/v1/acciones')
-    .set('Authorization', operario)
-    .send({
-      reporteId: 1,
-      resultado: 'Limpieza_total',
-      descripcion: 'Prueba sobre reporte resuelto.',
-    });
+  const cerrado = await api().post('/api/v1/acciones').set('Authorization', operario).send({
+    reporteId: 1,
+    resultado: 'Limpieza_total',
+    descripcion: 'Prueba sobre reporte resuelto.',
+  });
   assert.equal(cerrado.status, 409);
 });
 

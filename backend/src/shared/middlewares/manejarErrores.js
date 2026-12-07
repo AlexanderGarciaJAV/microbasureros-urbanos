@@ -27,12 +27,10 @@ function manejarErrores(error, req, res, next) {
       .json({ exito: false, mensaje: 'El cuerpo de la petición no es un JSON válido.' });
   }
   if (error.type === 'entity.too.large') {
-    return res
-      .status(413)
-      .json({
-        exito: false,
-        mensaje: 'La petición es muy grande. La foto debe pesar menos de 5 MB.',
-      });
+    return res.status(413).json({
+      exito: false,
+      mensaje: 'La petición es muy grande. La foto debe pesar menos de 5 MB.',
+    });
   }
   // El trigger trg_reporte_resuelto responde con SQLSTATE 45000.
   if (error.sqlState === '45000') {
