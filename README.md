@@ -13,8 +13,8 @@ Autor: Javier Alexander Garcia Mariño.
 | Parte | Estado |
 |---|---|
 | Base de datos MySQL (11 tablas, trigger y datos de prueba) | Terminada |
-| Frontend en React (módulos de RF-01 a RF-05 con datos en memoria) | Terminado sin API |
-| Backend en Node.js (estructura, configuración y manejo de errores) | En construcción |
+| API REST en Node.js (26 endpoints de RF-01 a RF-05, JWT y roles) | Terminada |
+| Frontend en React conectado a la API (o con datos en memoria) | Terminado |
 
 ## Requerimientos funcionales
 
@@ -29,7 +29,8 @@ Autor: Javier Alexander Garcia Mariño.
 ## Tecnologías
 
 - Frontend: React 18, Vite 5 y React Router 6.
-- Backend: Node.js, Express 4 y mysql2.
+- Backend: Node.js, Express 4, mysql2, bcryptjs y JSON Web Token.
+- Documentación de la API: OpenAPI 3 con Swagger UI y colección de Postman.
 - Base de datos: MySQL 8 (InnoDB, utf8mb4).
 - Calidad: ESLint 8 y Prettier 3.
 
@@ -49,41 +50,43 @@ Autor: Javier Alexander Garcia Mariño.
    git switch develop
    ```
 
-2. Crear la base de datos y aplicar las migraciones en orden. El primer script borra y vuelve a
-   crear la base `microbasureros`, por lo que solo se usa en una instalación nueva:
-
-   ```bash
-   cd backend/src/database/migrations
-   mysql -u root -p < 202610101030_crear_base_datos.sql
-   mysql -u root -p microbasureros < 202611241030_agregar_contrasena_operario.sql
-   mysql -u root -p microbasureros < 202611241040_agregar_activo_zona_categoria.sql
-   cd ../../../..
-   ```
-
-3. Instalar y configurar el backend. En el archivo `.env` se escriben los datos de MySQL:
+2. Instalar y configurar el backend. En el archivo `.env` se escriben los datos de MySQL y la
+   clave `JWT_SECRET`:
 
    ```bash
    cd backend
    npm install
    cp .env.example .env
+   ```
+
+3. Crear la base de datos con las migraciones y abrir la API. `npm run db:migrar` borra y vuelve a
+   crear la base `microbasureros` con los datos de prueba, por lo que solo se usa en una instalación
+   nueva:
+
+   ```bash
+   npm run db:migrar
    npm run dev
    ```
 
-   La API queda en http://localhost:3000 y se comprueba en http://localhost:3000/api/v1/salud.
+   La API queda en http://localhost:3000/api/v1 y su documentación en http://localhost:3000/api/docs.
+   El detalle de cada servicio está en [docs/API.md](docs/API.md).
 
 4. Instalar y ejecutar el frontend en otra terminal:
 
    ```bash
    cd frontend
    npm install
+   cp .env.example .env.local
    npm run dev
    ```
+
+   Con `VITE_API_URL` el frontend usa la API. Si se deja vacía, usa los datos en memoria.
 
    La aplicación queda en http://localhost:5173.
 
 ## Cuentas de demostración
 
-Los datos son ficticios y solo funcionan en el frontend mientras no se conecta a la API.
+Los datos son ficticios. Las contraseñas se guardan cifradas con bcrypt en la base de datos.
 
 | Rol | Correo | Contraseña |
 |---|---|---|
@@ -97,7 +100,9 @@ Los datos son ficticios y solo funcionan en el frontend mientras no se conecta a
 |---|---|---|
 | `npm run dev` | frontend y backend | Inicia el servidor de desarrollo |
 | `npm run build` | frontend | Genera la versión de producción en `dist/` |
-| `npm test` | frontend | Ejecuta las pruebas de validadores y servicios |
+| `npm test` | frontend y backend | Ejecuta las pruebas automáticas |
+| `npm run db:migrar` | backend | Crea la base de datos con los datos de prueba |
+| `npm run test:postman` | backend | Ejecuta la colección de Postman con Newman (API encendida y base recién migrada) |
 | `npm run lint` | frontend y backend | Revisa el código con ESLint |
 | `npm run format` | frontend y backend | Aplica el formato de Prettier |
 
@@ -107,11 +112,15 @@ Los datos son ficticios y solo funcionan en el frontend mientras no se conecta a
 microbasureros-urbanos/
 ├── .github/                  plantilla de pull request
 ├── backend/
+│   ├── docs/                 OpenAPI (openapi.yaml) y colección de Postman
 │   ├── src/config/           variables de entorno y conexión a MySQL
-│   ├── src/database/         migraciones SQL
-│   ├── src/shared/           errores y middlewares comunes
+│   ├── src/database/         migraciones SQL y migrar.js
+│   ├── src/modules/          auth, reportes, acciones, catalogos y estadisticas
+│   ├── src/shared/           errores, middlewares, validación y fotos
+│   ├── src/rutas.js          monta los módulos bajo /api/v1
 │   ├── src/app.js            configura Express
 │   ├── src/server.js         abre el puerto
+│   ├── tests/                pruebas de la API con node:test y supertest
 │   └── uploads/              fotografías (no se versionan)
 ├── frontend/
 │   ├── src/api/              servicios en memoria y datos de prueba
