@@ -1,4 +1,8 @@
+const fs = require('node:fs');
+const path = require('node:path');
 const express = require('express');
+const swaggerUi = require('swagger-ui-express');
+const YAML = require('yaml');
 const cors = require('cors');
 const env = require('./config/env');
 const rutas = require('./rutas');
@@ -22,6 +26,17 @@ app.use(
   express.static(CARPETA_FOTOS, {
     setHeaders: (res) => res.set('X-Content-Type-Options', 'nosniff'),
   })
+);
+
+// Documentación interactiva de cada servicio (OpenAPI 3) en /api/docs.
+const especificacion = YAML.parse(
+  fs.readFileSync(path.join(__dirname, '..', 'docs', 'openapi.yaml'), 'utf8')
+);
+app.get('/api/docs/openapi.json', (req, res) => res.json(especificacion));
+app.use(
+  '/api/docs',
+  swaggerUi.serve,
+  swaggerUi.setup(especificacion, { customSiteTitle: 'API Microbasureros' })
 );
 
 app.use('/api/v1', rutas);

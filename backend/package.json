@@ -10,7 +10,8 @@
     "lint": "eslint src",
     "format": "prettier --write src",
     "test": "node --test --test-concurrency=1",
-    "db:migrar": "node src/database/migrar.js"
+    "db:migrar": "node src/database/migrar.js",
+    "test:postman": "newman run docs/postman/Microbasureros.postman_collection.json -e docs/postman/Microbasureros-local.postman_environment.json"
   },
   "engines": {
     "node": ">=18"
@@ -21,10 +22,13 @@
     "dotenv": "^18.0.10",
     "express": "^4.22.3",
     "jsonwebtoken": "^9.0.2",
-    "mysql2": "^3.24.6"
+    "mysql2": "^3.24.6",
+    "swagger-ui-express": "^5.0.1",
+    "yaml": "^2.6.1"
   },
   "devDependencies": {
     "eslint": "^8.57.1",
+    "newman": "^6.2.1",
     "prettier": "^3.10.1",
     "supertest": "^7.0.0"
   }
