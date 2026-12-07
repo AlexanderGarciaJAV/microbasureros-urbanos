@@ -130,7 +130,12 @@ paths:
         - { in: query, name: estadoId, schema: { type: integer, enum: [1, 2, 3, 4] } }
         - { in: query, name: zonaId, schema: { type: integer } }
         - { in: query, name: categoriaId, schema: { type: integer } }
-        - { in: query, name: buscar, schema: { type: string }, description: Texto de la descripción }
+        - {
+            in: query,
+            name: buscar,
+            schema: { type: string },
+            description: Texto de la descripción,
+          }
       responses:
         '200':
           description: Lista de reportes, los más recientes primero
@@ -262,7 +267,8 @@ paths:
     get:
       tags: [Catálogos]
       summary: Consultar una zona
-      responses: { '200': { description: Zona }, '404': { $ref: '#/components/responses/NoExiste' } }
+      responses:
+        { '200': { description: Zona }, '404': { $ref: '#/components/responses/NoExiste' } }
     put:
       tags: [Catálogos]
       summary: Editar una zona (administrador)
