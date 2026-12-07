@@ -71,14 +71,12 @@ test('el registro crea la cuenta, cifra la contraseña y permite iniciar sesión
 });
 
 test('no se registra dos veces el mismo correo (sin importar mayúsculas)', async () => {
-  const res = await api()
-    .post('/api/v1/auth/registro')
-    .send({
-      nombre: 'Ana',
-      apellido: 'Ríos',
-      correo: 'ANA.RIOS@example.com',
-      contrasena: 'Segura2026',
-    });
+  const res = await api().post('/api/v1/auth/registro').send({
+    nombre: 'Ana',
+    apellido: 'Ríos',
+    correo: 'ANA.RIOS@example.com',
+    contrasena: 'Segura2026',
+  });
   assert.equal(res.status, 409);
   assert.equal(res.body.campo, 'correo');
 });
