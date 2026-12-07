@@ -14,7 +14,10 @@ export function AuthProvider({ servicio, children }) {
     async (datos) => setSesion(await servicio.registrarCiudadano(datos)),
     [servicio]
   );
-  const cerrarSesion = useCallback(() => setSesion(null), []);
+  const cerrarSesion = useCallback(() => {
+    servicio.cerrarSesion?.();
+    setSesion(null);
+  }, [servicio]);
 
   const valor = useMemo(
     () => ({ sesion, iniciarSesion, registrarCiudadano, cerrarSesion }),

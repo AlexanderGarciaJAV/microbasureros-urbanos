@@ -3,7 +3,7 @@ import EncabezadoPagina from '@/components/ui/EncabezadoPagina.jsx';
 import { useAviso } from '@/context/AvisoContext.jsx';
 import { useDatos } from '@/context/DatosContext.jsx';
 import { RUTAS } from '@/routes/rutas.js';
-import { aNumero } from '@/utils/formatos.js';
+import { aNumero, leerComoDataUrl } from '@/utils/formatos.js';
 import ReporteForm from '../components/ReporteForm.jsx';
 
 export default function NuevoReportePage() {
@@ -18,7 +18,8 @@ export default function NuevoReportePage() {
       longitud: aNumero(longitud),
       categoriaId: Number(categoriaId),
       zonaId: Number(zonaId),
-      foto: URL.createObjectURL(archivo),
+      // La API recibe la imagen como texto base64 y comprueba que sea JPG o PNG.
+      foto: await leerComoDataUrl(archivo),
     });
     notificar(`Recibimos tu reporte ${reporte.codigo}. Aquí puedes seguirlo.`);
     navegar(RUTAS.misReportes);

@@ -31,3 +31,12 @@ export const aNumero = (texto) => {
     .replace(',', '.');
   return limpio === '' ? NaN : Number(limpio);
 };
+
+/** Lee un archivo del navegador como data URL (data:image/png;base64,...). */
+export const leerComoDataUrl = (archivo) =>
+  new Promise((resolver, rechazar) => {
+    const lector = new FileReader();
+    lector.onload = () => resolver(lector.result);
+    lector.onerror = () => rechazar(lector.error);
+    lector.readAsDataURL(archivo);
+  });
